@@ -1,0 +1,34 @@
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$dir = Join-Path $env:ProgramData 'Win11Upgrade'
+$file = Join-Path $dir 'Upgrade_Win11_25H2_Native.ps1'
+$temp = "$file.download"
+
+$url = 'https://raw.githubusercontent.com/minhnha28/upgradewin11/main/Upgrade_Win11_25H2_Native.ps1'
+
+$expectedHash = '83619788b5f82561dd8cdc4e55c4e9a01c9a5e73391f0a392c96c306c476579e'
+
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+Write-Host 'Downloading upgrade script...'
+
+Invoke-WebRequest -Uri $url -OutFile $temp -UseBasicParsing
+
+$actualHash = (Get-FileHash $temp -Algorithm SHA256).Hash
+
+if ($actualHash -ne $expectedHash) {
+    Remove-Item $temp -Force
+    throw 'Script SHA256 mismatch.'
+}
+
+Move-Item $temp $file -Force
+
+Write-Host 'Starting Windows 11 25H2 upgrade...'
+
+& powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File $file -PreDownload
+
+Write-Host "Exit code: $LASTEXITCODE"
